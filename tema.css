@@ -1,0 +1,259 @@
+/* =====================================================================
+   ELEVARE — Tema claro profissional
+   Carregado depois do CSS original: só sobrescreve o visual.
+   Splash e telas de cadastro/login continuam no estilo escuro da marca.
+   ===================================================================== */
+
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+
+/* ---------- Paleta (vale dentro do app e das janelas) ---------- */
+#app, .modal-overlay, .pdv-toast {
+  --bg: #f2f4f8;
+  --surface: #ffffff;
+  --white: #16202f;          /* texto principal (o app usa --white como cor do texto) */
+  --gray: #5a6476;           /* texto secundário com bom contraste */
+  --gold: #a5740f;           /* dourado escuro: legível sobre branco */
+  --gold2: #c9a043;
+  --navy: #0f2747;
+  --navy2: #ffffff;
+  --navy3: #f7f8fb;
+  --success: #15803d;
+  --danger: #c62828;
+  --card: #ffffff;
+  --border: #e2e6ee;
+  --shadow: 0 1px 2px rgba(16, 32, 56, .06), 0 4px 14px rgba(16, 32, 56, .06);
+  font-family: 'Inter', 'DM Sans', system-ui, sans-serif;
+}
+
+#app {
+  background: var(--bg);
+  color: var(--white);
+  font-size: 15px;
+}
+#app .content { background: var(--bg); }
+#app .page { padding: 18px 16px 24px; }
+
+/* Números e títulos: fonte sem serifa, mais forte e legível */
+#app .welcome-name, #app .kpi-value, #app .section-title, #app .balance-value,
+#app .tx-amount, .modal-title, #app .empresa-nome, #app .pdv-total-big,
+#app .header-title, #app .engage-title {
+  font-family: 'Inter', 'DM Sans', system-ui, sans-serif !important;
+  letter-spacing: -0.01em;
+}
+
+/* ---------- Topo ---------- */
+#app .header {
+  --white: #ffffff;
+  --gray: #c9d3e1;
+  --gold: #e3bd62;
+  background: linear-gradient(135deg, #0f2747, #183a66);
+  border-bottom: none;
+  padding: 14px 18px;
+  box-shadow: 0 2px 10px rgba(15, 39, 71, .25);
+}
+#app .header-title { font-size: 18px; font-weight: 800; letter-spacing: 2px; color: #fff; }
+#app .header-sub { font-size: 10px; color: #e3bd62; letter-spacing: 2px; }
+#app .header-user { background: #e3bd62; border: none; color: #0f2747; font-weight: 800; }
+
+/* ---------- Cartões ---------- */
+#app .welcome-banner {
+  background: linear-gradient(135deg, #0f2747, #1d4a80);
+  border: none;
+  border-radius: 18px;
+  box-shadow: var(--shadow);
+  color: #fff;
+}
+#app .welcome-banner::before { background: radial-gradient(circle, rgba(227, 189, 98, .25), transparent 70%); }
+#app .welcome-name { font-size: 22px; font-weight: 700; color: #fff; }
+#app .welcome-date { font-size: 13px; color: #e3bd62; letter-spacing: .3px; }
+#app .welcome-date::first-letter { text-transform: uppercase; }
+#app .welcome-company { font-size: 14px; color: #d5deea; }
+
+#app .kpi-card, #app .empresa-card, #app .transaction-item, #app .pdv-card,
+#app .pdv-list-item, #app .pdv-stat, #app .alert-card, #app .engage-banner,
+#app .checklist-wrap, #app .balance-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+}
+#app .kpi-card { border-radius: 16px; padding: 16px; }
+#app .kpi-card::after { height: 4px; top: 0; bottom: auto; border-radius: 16px 16px 0 0; }
+#app .kpi-card.green::after { background: var(--success); }
+#app .kpi-card.red::after { background: var(--danger); }
+#app .kpi-card.gold::after { background: var(--gold2); }
+#app .kpi-label { font-size: 12px; font-weight: 600; letter-spacing: .5px; color: var(--gray); }
+#app .kpi-value { font-size: 24px; font-weight: 800; }
+#app .kpi-trend { font-size: 12px; }
+
+#app .section-title { font-size: 17px; font-weight: 700; letter-spacing: 0; color: var(--white); margin-top: 6px; }
+#app .section-title::before { width: 4px; background: var(--gold2); }
+
+/* Gráfico */
+#app .chart-bar-wrap {
+  height: 120px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 14px 12px 10px;
+  box-shadow: var(--shadow);
+}
+#app .chart-bar-col > div:first-child { width: 100%; max-width: 38px; }
+#app .chart-bar { border-radius: 5px 5px 0 0; }
+#app .chart-bar.income { background: linear-gradient(to top, #15803d, #4ade80); }
+#app .chart-bar.expense { background: linear-gradient(to top, #c62828, #f87171); }
+#app .chart-label { font-size: 11px; color: var(--gray); text-transform: capitalize; }
+
+/* Frase, dica e alerta (antes sem estilo) */
+#app .engage-banner { border-radius: 16px; padding: 16px; margin-bottom: 14px; border-left: 4px solid var(--gold2); }
+#app .engage-type { font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--gold); margin-bottom: 6px; }
+#app .engage-title { font-size: 16px; font-weight: 700; line-height: 1.35; margin-bottom: 6px; }
+#app .engage-text { font-size: 14px; color: var(--gray); line-height: 1.5; }
+#app .engage-tag { display: inline-block; margin-top: 10px; font-size: 12px; font-weight: 600; color: var(--gold); background: #fbf3e0; border: 1px solid #f0dfb5; border-radius: 20px; padding: 4px 10px; }
+#app #dicaBanner { border-left-color: var(--success); }
+#app #dicaBanner .engage-type, #app #dicaBanner .engage-tag { color: var(--success) !important; }
+#app #dicaBanner .engage-tag { background: #e8f6ee !important; border-color: #bfe5cd !important; }
+#app #alertaFinanceiro { border-left-color: var(--danger); }
+#app #alertaFinanceiro .engage-type { color: var(--danger) !important; }
+
+/* Checklist (antes sem estilo) */
+#app .checklist-wrap { border-radius: 16px; padding: 16px; margin-bottom: 20px; }
+#app .checklist-title { font-size: 16px; font-weight: 700; margin-bottom: 10px; }
+#app .check-item { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid #eef1f5; cursor: pointer; }
+#app .check-item:last-child { border-bottom: none; }
+#app .check-box { width: 22px; height: 22px; border-radius: 6px; border: 2px solid #c3cad6; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 800; color: #fff; flex-shrink: 0; }
+#app .check-box.done { background: var(--success); border-color: var(--success); }
+#app .check-text { font-size: 14px; }
+#app .check-text.done { color: var(--gray); text-decoration: line-through; }
+#app .check-progress { height: 8px; background: #eef1f5; border-radius: 8px; overflow: hidden; margin-top: 12px; }
+#app .check-progress-fill { height: 100%; background: linear-gradient(90deg, #15803d, #4ade80); border-radius: 8px; transition: width .3s; }
+#app .check-progress-text { font-size: 12px; color: var(--gray); margin-top: 6px; }
+
+/* Alertas */
+#app .alert-card { background: #fffaf0; border-color: #f0dfb5; }
+#app .alert-text { font-size: 14px; font-weight: 600; }
+#app .alert-sub { font-size: 13px; }
+
+/* ---------- Finanças ---------- */
+#app .balance-card { border-radius: 18px; }
+#app .balance-label { font-size: 12px; font-weight: 700; letter-spacing: 1px; color: var(--gray); }
+#app .balance-value { font-size: 36px; font-weight: 800; }
+#app .balance-period { font-size: 13px; }
+#app .btn-income { background: #e8f6ee; border: 1px solid #bfe5cd; color: var(--success); font-size: 15px; font-weight: 700; padding: 15px; }
+#app .btn-expense { background: #fdecec; border: 1px solid #f5c6c6; color: var(--danger); font-size: 15px; font-weight: 700; padding: 15px; }
+#app .transaction-item { border-radius: 14px; padding: 12px 14px; }
+#app .tx-icon.income { background: #e8f6ee; }
+#app .tx-icon.expense { background: #fdecec; }
+#app .tx-name { font-size: 14px; font-weight: 600; }
+#app .tx-date { font-size: 12px; }
+#app .tx-amount { font-size: 16px; font-weight: 700; }
+
+/* ---------- Assistente ---------- */
+#app .quick-q { background: #fff; border: 1px solid #e6d3a6; color: var(--gold); font-size: 13px; font-weight: 600; padding: 8px 14px; }
+#app .msg.ai .msg-bubble { background: #fff; border: 1px solid var(--border); box-shadow: var(--shadow); color: var(--white); }
+#app .msg.user .msg-bubble { background: #0f2747; border: none; color: #fff; }
+#app .msg-bubble { font-size: 14px; line-height: 1.55; max-width: 82%; }
+#app .msg-avatar.ai { background: #0f2747; color: #e3bd62; }
+#app .msg-avatar.user { background: #e3bd62; border: none; color: #0f2747; }
+#app .chat-input-area { background: #fff; border: 1px solid #cfd6e1; box-shadow: var(--shadow); }
+#app .chat-textarea { font-size: 15px; color: var(--white); }
+#app .chat-send-btn { background: #0f2747; }
+#app .chat-send-btn svg { stroke: #fff; }
+
+/* ---------- Empresa ---------- */
+#app .empresa-nome { font-size: 20px; font-weight: 700; }
+#app .empresa-info-row { font-size: 14px; border-bottom-color: #eef1f5; }
+#app .btn-add-empresa { border-color: #d8c08a; background: #fff; }
+#app .btn-logout { background: #fff; border-color: #f5c6c6; }
+
+/* ---------- Barra de navegação ---------- */
+#app .bottom-nav {
+  background: #ffffff;
+  border-top: 1px solid var(--border);
+  box-shadow: 0 -4px 16px rgba(16, 32, 56, .08);
+}
+#app .bottom-nav .nav-item { border-radius: 12px; padding: 6px 2px; }
+#app .bottom-nav .nav-icon { font-size: 21px; filter: grayscale(1) opacity(.55); transition: filter .2s; }
+#app .bottom-nav .nav-label { font-size: 10.5px; font-weight: 600; letter-spacing: 0; text-transform: none; color: #6b7587; }
+#app .bottom-nav .nav-item.active { background: #f3ecdc; }
+#app .bottom-nav .nav-item.active .nav-icon { filter: none; }
+#app .bottom-nav .nav-item.active .nav-label { color: #0f2747; font-weight: 800; }
+
+/* ---------- Formulários e botões ---------- */
+#app .form-label, .modal-overlay .form-label { font-size: 12px; font-weight: 700; letter-spacing: .5px; color: #3d4757; }
+#app .form-input, .modal-overlay .form-input, #app .pdv-inline-input {
+  background: #fff;
+  border: 1px solid #cfd6e1;
+  color: #16202f;
+  font-size: 15px;
+  font-family: 'Inter', 'DM Sans', system-ui, sans-serif;
+}
+#app .form-input:focus, .modal-overlay .form-input:focus, #app .pdv-inline-input:focus {
+  border-color: #0f2747;
+  box-shadow: 0 0 0 3px rgba(15, 39, 71, .12);
+}
+#app .form-input::placeholder, .modal-overlay .form-input::placeholder { color: #8a93a3; }
+#app .form-select, .modal-overlay .form-select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%230f2747' stroke-width='2' fill='none'/%3E%3C/svg%3E");
+  background-color: #fff;
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+  padding-right: 38px;
+}
+#app .btn-primary, .modal-overlay .btn-primary {
+  background: #0f2747;
+  color: #fff;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: .3px;
+  padding: 16px;
+  box-shadow: 0 4px 14px rgba(15, 39, 71, .25);
+}
+#app .btn-cancel, .modal-overlay .btn-cancel { background: #fff; border-color: #cfd6e1; color: #3d4757; font-weight: 600; }
+.modal-overlay { background: rgba(15, 25, 40, .55); }
+.modal-overlay .modal { background: #fff; border: none; box-shadow: 0 -10px 40px rgba(0, 0, 0, .2); }
+.modal-overlay .modal-title { font-size: 20px; font-weight: 800; color: #16202f; }
+
+/* ---------- Caixa e Produtos ---------- */
+#app .pdv-muted { font-size: 13px; }
+#app .pdv-prod-btn { background: #fff; border: 1px solid var(--border); box-shadow: var(--shadow); color: var(--white); min-height: 74px; }
+#app .pdv-prod-btn .n { font-size: 14px; }
+#app .pdv-prod-btn .p { font-size: 15px; color: #0f2747; font-weight: 800; }
+#app .pdv-prod-btn .e { font-size: 12px; }
+#app .pdv-prod-btn:active { background: #f3ecdc; }
+#app .pdv-cart-name { font-size: 14px; font-weight: 600; white-space: normal; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+#app .pdv-qty { gap: 4px; }
+#app .pdv-cart-sub { font-size: 12px; }
+#app .pdv-cart-item { border-bottom-color: #eef1f5; }
+#app .pdv-qty button { background: #f2f4f8; border-color: #cfd6e1; color: #0f2747; width: 32px; height: 32px; font-weight: 700; }
+#app .pdv-qty .v { font-size: 15px; }
+#app .pdv-cart-total { font-size: 14px; font-weight: 700; }
+#app .pdv-total-big { font-size: 32px; font-weight: 800; color: #0f2747; }
+#app .pdv-forma { background: #fff; border: 1px solid #cfd6e1; color: var(--white); font-size: 14px; font-weight: 600; padding: 13px; }
+#app .pdv-forma.sel { background: #0f2747; border-color: #0f2747; color: #fff; }
+#app .pdv-act { background: #fff; border: 1px solid #cfd6e1; color: var(--white); font-size: 13px; font-weight: 600; box-shadow: var(--shadow); }
+#app .pdv-act.danger { color: var(--danger); border-color: #f5c6c6; }
+#app .pdv-list-item .t { font-size: 15px; }
+#app .pdv-mini-btns button { background: #f2f4f8; border: 1px solid #cfd6e1; color: #0f2747; font-size: 13px; font-weight: 600; padding: 10px; }
+#app .pdv-stat .l { font-size: 10.5px; font-weight: 700; }
+#app .pdv-stat .v { font-size: 17px; font-weight: 800; }
+#app .pdv-badge { background: #fbf3e0; color: var(--gold); font-weight: 600; }
+#app .pdv-badge.red { background: #fdecec; color: var(--danger); }
+#app .pdv-btn-sm { background: #0f2747; color: #fff; font-size: 13px; padding: 10px 14px; }
+#app .pdv-status { font-size: 13px; background: #e8f6ee; border: 1px solid #bfe5cd; color: #14532d; padding: 10px 12px; border-radius: 12px; }
+#app .pdv-dot { background: #16a34a; box-shadow: none; }
+#app .pdv-troco { font-size: 16px; }
+.pdv-toast { background: #16202f; border: none; color: #fff; font-size: 14px; }
+.pdv-toast.erro { background: #c62828; }
+.modal-overlay .pdv-resumo-row { border-bottom-color: #eef1f5; font-size: 14px; }
+.modal-overlay .pdv-hint, .modal-overlay .pdv-muted { color: var(--gray); font-size: 13px; }
+
+/* ---------- Carregando ---------- */
+.loading-overlay { background: rgba(242, 244, 248, .85); }
+.loading-overlay .loading-spinner { border-color: rgba(15, 39, 71, .15); border-top-color: #0f2747; }
+.loading-overlay .loading-text { color: #3d4757; font-size: 14px; }
+
+/* ---------- Telas de entrada (escuras): só aumenta a leitura ---------- */
+#onboarding .form-label { font-size: 12px; }
+#onboarding .form-input { font-size: 15px; }
+#onboarding .ob-form-sub, #onboarding .ob-tagline-sub, #onboarding .ob-plans-sub { font-size: 14px; color: #b3c0d3; }
+#onboarding .plan-feat { font-size: 14px; }
