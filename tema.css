@@ -257,3 +257,58 @@
 #onboarding .form-input { font-size: 15px; }
 #onboarding .ob-form-sub, #onboarding .ob-tagline-sub, #onboarding .ob-plans-sub { font-size: 14px; color: #b3c0d3; }
 #onboarding .plan-feat { font-size: 14px; }
+
+/* =====================================================================
+   AJUSTE 2 — menos branco, mais cor
+   ===================================================================== */
+#app { --bg: #dfe6f0; }
+#app, #app .content { background: var(--bg); }
+
+/* Cartões de indicadores com fundo colorido */
+#app .kpi-card.green { background: linear-gradient(160deg, #e3f6ea, #f4fbf6); border-color: #b9e3c8; }
+#app .kpi-card.red { background: linear-gradient(160deg, #fde6e6, #fdf4f4); border-color: #f3c1c1; }
+#app .kpi-card.gold { background: linear-gradient(135deg, #0f2747, #1d4a80); border: none; }
+#app .kpi-card.gold .kpi-label, #app .kpi-card.gold .kpi-trend { color: #c9d3e1; }
+#app .kpi-card.gold .kpi-value { color: #f0c96a; }
+#app .kpi-card.gold::after { background: #f0c96a; }
+
+/* Saldo em Finanças em destaque azul-marinho */
+#app .balance-card { background: linear-gradient(135deg, #0f2747, #1d4a80); border: none; }
+#app .balance-label, #app .balance-period { color: #c9d3e1; }
+#app .balance-value.positive { color: #6ee7a0; }
+#app .balance-value.negative { color: #ff9b9b; }
+
+/* Frase do dia e dica com fundo suave */
+#app #fraseBanner { background: #fff8e8; border-color: #f0dfb5; border-left-color: #c9a043; }
+#app #dicaBanner { background: #eaf7ef; border-color: #bfe5cd; }
+#app #alertaFinanceiro { background: #fdeeee; border-color: #f3c1c1; }
+#app .checklist-wrap { background: #f5f8fc; }
+#app .checklist-title { color: #0f2747; }
+
+/* Títulos de seção em azul-marinho */
+#app .section-title { color: #0f2747; }
+
+/* Barra de navegação azul-marinho */
+#app .bottom-nav { background: #0f2747; border-top: none; box-shadow: 0 -4px 16px rgba(15, 39, 71, .3); }
+#app .bottom-nav .nav-icon { filter: grayscale(.3) opacity(.75); }
+#app .bottom-nav .nav-label { color: #b9c6d8; }
+#app .bottom-nav .nav-item.active { background: rgba(240, 201, 106, .18); }
+#app .bottom-nav .nav-item.active .nav-label { color: #f0c96a; }
+
+/* Caixa e Produtos com mais cor */
+#app .pdv-prod-btn { background: #ffffff; border-left: 4px solid #1d4a80; }
+#app .pdv-prod-btn .p { color: #1d4a80; }
+#app .pdv-total-big { color: #1d4a80; }
+#app .pdv-stat { background: #f5f8fc; }
+#app .pdv-stat:first-child { background: #e8eff9; border-color: #c8d6ea; }
+#app .pdv-stat:nth-child(2) { background: #fdeeee; border-color: #f3c1c1; }
+#app .pdv-stat:nth-child(3) { background: #fff8e8; border-color: #f0dfb5; }
+#app .pdv-list-item { border-left: 4px solid #c9a043; }
+#app .pdv-mini-btns button { background: #e8eff9; border-color: #c8d6ea; }
+
+/* Assistente */
+#app .quick-q { background: #fff8e8; }
+#app .msg.ai .msg-bubble { background: #ffffff; }
+
+/* Empresa */
+#app .empresa-card { border-left: 4px solid #1d4a80; }
