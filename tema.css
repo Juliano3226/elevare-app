@@ -312,3 +312,9 @@
 
 /* Empresa */
 #app .empresa-card { border-left: 4px solid #1d4a80; }
+
+/* AJUSTE 3 — texto das janelas (fechar caixa, estoque, sangria) legível */
+.modal-overlay, .modal-overlay .modal { color: #16202f; }
+.modal-overlay .pdv-resumo-row { color: #16202f; font-weight: 500; }
+.modal-overlay .pdv-resumo-row.total { color: #0f2747; font-weight: 800; background: #f3ecdc; border-radius: 10px; padding: 9px 10px; margin: 4px 0; }
+.modal-overlay .pdv-check { color: #16202f; }
