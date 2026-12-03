@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-title" content="Elevare">
 <title>Elevare Consultoria</title>
 <link rel="manifest" href="/manifest.json">
-<link rel="apple-touch-icon" href="https://elevare-app-beta.vercel.app/icon-192.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <!-- Google tag (gtag.js) -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=AW-17966735119"></script>
 <script>
@@ -1094,20 +1094,12 @@ async function sendMessage(){
   msgs.scrollTop=msgs.scrollHeight;
 }
 
-// ===== PWA =====
+// ===== PWA ===== (instalação: ver /instalar.js)
 let deferredPrompt;
-window.addEventListener('beforeinstallprompt',e=>{
-  e.preventDefault(); deferredPrompt=e;
-  setTimeout(()=>{
-    const b=document.createElement('div');
-    b.style.cssText='position:fixed;top:80px;left:16px;right:16px;background:linear-gradient(135deg,#1a2a40,#0d1b2a);border:1px solid rgba(201,168,76,.4);border-radius:16px;padding:16px;z-index:150;display:flex;align-items:center;gap:12px;box-shadow:0 8px 32px rgba(0,0,0,.4)';
-    b.innerHTML='<span style="font-size:24px">📱</span><div style="flex:1"><div style="font-size:13px;font-weight:600;margin-bottom:2px">Instalar Elevare</div><div style="font-size:11px;color:#8a9ab0">Adicione à tela inicial</div></div><button onclick="if(deferredPrompt){deferredPrompt.prompt();deferredPrompt=null;}this.parentElement.remove()" style="background:linear-gradient(135deg,#c9a84c,#e8c97a);border:none;border-radius:10px;padding:8px 14px;color:#0d1b2a;font-weight:700;font-size:12px;cursor:pointer">Instalar</button><button onclick="this.parentElement.remove()" style="background:transparent;border:none;color:#8a9ab0;font-size:20px;cursor:pointer;padding:0 6px">×</button>';
-    document.body.appendChild(b);
-  },5000);
-});
 </script>
 <script src="/pdv.js"></script>
 <script src="/assinatura.js"></script>
+<script src="/instalar.js"></script>
 <link rel="stylesheet" href="/tema.css">
 </body>
 </html>
