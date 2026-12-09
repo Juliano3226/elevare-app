@@ -16,6 +16,7 @@
   const brl = (v) => 'R$\u00a0' + Number(v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const pad = (n) => String(n).padStart(2, '0');
   const PLANOS = { gestao: 'Gestão', gestao_consultoria: 'Gestão + Consultoria' };
+  const PADRAO_PLANO = { gestao: { valor: 790, limite: 50 }, gestao_consultoria: { valor: 1490, limite: 150 } };
   const CATEGORIAS = ['Aluguel', 'Fornecedores', 'Salários', 'Impostos', 'Energia', 'Água', 'Internet e telefone',
     'Cartão', 'Empréstimo', 'Marketing', 'Manutenção', 'Vendas', 'Serviços', 'Outros'];
 
@@ -84,6 +85,21 @@
   }
   function diaMes(ts) {
     return ts ? new Date(ts).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) : '';
+  }
+  // "R$ 790/mês, até 50 lançamentos por mês"
+  function detalhePlano(valor, limite) {
+    const partes = [];
+    if (valor != null && valor !== '') partes.push(brl(valor) + '/mês');
+    if (limite) partes.push('até ' + limite + ' lançamentos por mês');
+    return partes.join(', ');
+  }
+  function valorParaCampo(v) {
+    return String(Math.round(Number(v || 0) * 100) / 100).replace('.', ',');
+  }
+  function whatsappGestao() {
+    const numero = (typeof WPP_NUMBER !== 'undefined' && WPP_NUMBER) ? WPP_NUMBER : '';
+    if (!numero) return null;
+    return `https://wa.me/${numero}?text=${encodeURIComponent('Olá! Uso o app Elevare e quero conhecer o plano Elevare Gestão.')}`;
   }
   function userId() {
     return (typeof currentUser !== 'undefined' && currentUser) ? currentUser.id : null;
@@ -245,6 +261,19 @@
   .gt-sit{font-size:13px;font-weight:700;color:#5a6476;padding:12px 0;line-height:1.4;}
   .gt-sit.ok{color:#15803d;} .gt-sit.rasc{color:#a5740f;} .gt-sit.erro{color:#c62828;}
   .gt-card .gt-nota{font-size:12px;color:#5a6476;margin:10px 0 0;line-height:1.5;}
+  a.gt-b{display:block;text-align:center;text-decoration:none;box-sizing:border-box;}
+  .gt-dica{font-size:12px;color:#5a6476;margin:-4px 0 12px;line-height:1.4;}
+  .gt-info .gt-info-sub{display:block;font-size:12px;color:#5a6476;margin-top:3px;font-weight:600;}
+  .gt-info .gt-info-sub.alerta{color:#c62828;}
+  .gt-info .gt-link{padding:6px 0 0;}
+  .gt-card.oferta{border-left:4px solid #c9a043;background:linear-gradient(135deg,#fffaf0,#fff);}
+  .gt-lista-check{list-style:none;margin:0 0 12px;padding:0;}
+  .gt-lista-check li{font-size:14px;color:#3d4757;padding:3px 0 3px 22px;position:relative;}
+  .gt-lista-check li::before{content:'✓';position:absolute;left:0;color:#15803d;font-weight:800;}
+  .gt-preco{font-size:14px;color:#3d4757;margin:0 0 4px;}
+  .gt-preco b{font-size:18px;color:#0f2747;}
+  .gt-oferta-bloqueio{margin:16px 0 4px;padding:12px 14px;border-radius:12px;background:#fff8e8;border:1px solid #f0dcaa;font-size:13px;line-height:1.5;color:#3d4757;text-align:left;font-family:'Inter','DM Sans',system-ui,sans-serif;}
+  .gt-oferta-bloqueio a{color:#1d4a80;font-weight:800;}
   .gt-membro button{border:1px solid #f5c6c6;background:#fff;color:#c62828;border-radius:9px;padding:6px 9px;font-family:inherit;font-size:12px;font-weight:700;cursor:pointer;}
   `;
 
@@ -560,7 +589,7 @@
 
   function textoConvite(v) {
     return `<h3>🤝 Convite da equipe Elevare</h3>
-      <p><b>${esc(v.responsavel)}</b> quer cuidar da gestão financeira da sua empresa no plano <b>${esc(PLANOS[v.plano] || v.plano)}</b>.</p>
+      <p><b>${esc(v.responsavel)}</b> quer cuidar da gestão financeira da sua empresa no plano <b>${esc(PLANOS[v.plano] || v.plano)}</b>${detalhePlano(v.valor, v.limite) ? ` (${esc(detalhePlano(v.valor, v.limite))})` : ''}.</p>
       <p style="font-size:13px">Se você autorizar, a equipe poderá <b>ver e lançar</b> suas contas, entradas e saídas para manter tudo em dia. Você pode cancelar esse acesso quando quiser, na aba Empresa.</p>
       <div class="gt-botoes"><button class="gt-b sec" data-r="nao">Recusar</button><button class="gt-b prim" data-r="sim">Autorizar</button></div>`;
   }
@@ -629,7 +658,7 @@
       ref.insertAdjacentElement('afterend', card);
     }
     card.innerHTML = `<h3>🤝 Gestão Elevare</h3>
-      <p>Sua empresa é acompanhada por <b>${esc(vinculo.responsavel)}</b> no plano <b>${esc(PLANOS[vinculo.plano] || vinculo.plano)}</b>, desde ${vinculo.autorizado_em ? dataBR(String(vinculo.autorizado_em).slice(0, 10)) : '—'}.</p>
+      <p>Sua empresa é acompanhada por <b>${esc(vinculo.responsavel)}</b> no plano <b>${esc(PLANOS[vinculo.plano] || vinculo.plano)}</b>${detalhePlano(vinculo.valor, vinculo.limite) ? ` (${esc(detalhePlano(vinculo.valor, vinculo.limite))})` : ''}, desde ${vinculo.autorizado_em ? dataBR(String(vinculo.autorizado_em).slice(0, 10)) : '—'}.</p>
       <p style="font-size:13px">A equipe pode ver e lançar suas contas, entradas e saídas.</p>
       <button class="gt-b perigo full" id="gtRevogar">Cancelar o acesso da equipe</button>`;
     card.querySelector('#gtRevogar').onclick = async () => {
@@ -642,6 +671,34 @@
         setTimeout(() => location.replace('/'), 1200);
       } catch (e) { toast('Erro: ' + msgErro(e), true); } finally { carregando(false); }
     };
+  }
+
+  function ofertaGestao() {
+    const pagina = $('page-empresa');
+    if (!pagina || vinculo || $('gtOferta')) return;
+    const link = whatsappGestao();
+    const card = document.createElement('div');
+    card.id = 'gtOferta';
+    card.className = 'gt-card oferta';
+    card.innerHTML = `<h3>🤝 Elevare Gestão</h3>
+      <p>Uma equipe cuidando do financeiro da sua empresa, para você focar em vender.</p>
+      <ul class="gt-lista-check"><li>Contas a pagar e a receber em dia</li><li>Lançamentos feitos pela equipe</li><li>Relatório do mês com a nossa análise</li></ul>
+      <div class="gt-preco">A partir de <b>${brl(PADRAO_PLANO.gestao.valor)}/mês</b></div>
+      ${link ? `<a class="gt-b ouro full" href="${link}" target="_blank" rel="noopener">Quero conhecer o Gestão</a>` : ''}`;
+    const ref = pagina.querySelector('.btn-add-empresa');
+    if (ref) ref.insertAdjacentElement('beforebegin', card); else pagina.appendChild(card);
+  }
+
+  function ofertaNoBloqueio() {
+    const tela = $('assinaturaTela');
+    const caixa = tela && tela.classList.contains('show') ? tela.querySelector('.as-card') : null;
+    const link = whatsappGestao();
+    if (!caixa || !caixa.querySelector('.as-lista') || !link || vinculo || $('gtOfertaBloqueio')) return;
+    const div = document.createElement('div');
+    div.id = 'gtOfertaBloqueio';
+    div.className = 'gt-oferta-bloqueio';
+    div.innerHTML = `<b>Prefere que uma equipe cuide de tudo?</b> Conheça o Elevare Gestão, a partir de ${brl(PADRAO_PLANO.gestao.valor)}/mês. <a href="${link}" target="_blank" rel="noopener">Falar com a equipe</a>`;
+    caixa.appendChild(div);
   }
 
   // ===================================================================
@@ -784,7 +841,7 @@
     const cards = clientes.map((c) => {
       if (c.status === 'convidado') {
         return `<div class="gt-emp" style="cursor:default">
-          <div class="gt-emp-top"><div><div class="n">${esc(c.empresa)}</div><div class="s">${esc(c.email)} · ${esc(PLANOS[c.plano] || c.plano)} · Resp.: ${esc(c.responsavel || '—')}</div></div></div>
+          <div class="gt-emp-top"><div><div class="n">${esc(c.empresa)}</div><div class="s">${esc(c.email)} · ${esc(PLANOS[c.plano] || c.plano)}${c.valor_mensal != null ? ' · ' + brl(c.valor_mensal) + '/mês' : ''} · Resp.: ${esc(c.responsavel || '—')}</div></div></div>
           <div class="gt-chips"><span class="gt-chip ouro">⏳ ${c.tem_conta ? 'Aguardando o cliente autorizar no app' : 'Aguardando o cliente criar a conta com este e-mail'}</span></div>
           <div class="gt-acoes" style="justify-content:flex-start;margin-top:10px"><button data-acao="cancelar-convite" data-id="${c.id}">Cancelar convite</button></div>
         </div>`;
@@ -797,10 +854,13 @@
       if (c.proximos7_qtd) chips.push(`<span class="gt-chip azul">${c.proximos7_qtd} nos próximos 7 dias</span>`);
       if (c.dias_sem_lancamento == null) chips.push('<span class="gt-chip">Nenhum lançamento ainda</span>');
       else if (c.dias_sem_lancamento >= 7) chips.push(`<span class="gt-chip">Sem lançamentos há ${c.dias_sem_lancamento} dias</span>`);
+      const lim = Number(c.limite_lancamentos) || 0, lanc = Number(c.lancamentos_mes) || 0;
+      if (lim && lanc > lim) chips.unshift(`<span class="gt-chip vermelho">⚠ ${lanc} de ${lim} lançamentos: acima do plano</span>`);
+      else if (lim && lanc >= lim * 0.8) chips.push(`<span class="gt-chip ouro">${lanc} de ${lim} lançamentos no mês</span>`);
       if (!chips.length) chips.push('<span class="gt-chip verde">✓ Tudo em dia</span>');
       const saldo = Number(c.entradas_mes) - Number(c.saidas_mes);
       return `<div class="gt-emp" data-acao="abrir" data-id="${c.id}">
-        <div class="gt-emp-top"><div><div class="n">${esc(c.empresa)}</div><div class="s">${c.dono ? esc(c.dono) + ' · ' : ''}${esc(PLANOS[c.plano] || c.plano)} · Resp.: ${esc(c.responsavel || '—')}</div></div>
+        <div class="gt-emp-top"><div><div class="n">${esc(c.empresa)}</div><div class="s">${c.dono ? esc(c.dono) + ' · ' : ''}${esc(PLANOS[c.plano] || c.plano)}${c.valor_mensal != null ? ' · ' + brl(c.valor_mensal) + '/mês' : ''} · Resp.: ${esc(c.responsavel || '—')}</div></div>
           <div class="gt-emp-saldo"><small>Saldo do mês</small><b style="color:${saldo >= 0 ? '#15803d' : '#c62828'}">${brl(saldo)}</b></div></div>
         <div class="gt-chips">${chips.join('')}</div>
       </div>`;
@@ -813,7 +873,10 @@
 
     painelEl().innerHTML = topo('Painel do time', dataHoje.charAt(0).toUpperCase() + dataHoje.slice(1), false) + `<div class="gt-corpo">
       <div class="gt-kpis">
-        <div class="gt-kpi"><small>Empresas atendidas</small><b>${ativos.length}</b><span>${convites.length ? convites.length + ' aguardando autorização' : '&nbsp;'}</span></div>
+        <div class="gt-kpi"><small>Empresas atendidas</small><b>${ativos.length}</b><span>${[
+          d.admin && Number(d.receita_mensal) > 0 ? brl(d.receita_mensal) + '/mês em contratos' : '',
+          convites.length ? convites.length + ' aguardando autorização' : ''
+        ].filter(Boolean).join('<br>') || '&nbsp;'}</span></div>
         <div class="gt-kpi ouro"><small>A pagar hoje</small><b>${pagarHoje.length}</b><span>${brl(soma(pagarHoje))}</span></div>
         <div class="gt-kpi vermelho"><small>Atrasadas</small><b>${atrasadas.length}</b><span>${atrasadas.length ? [
           ['pagar', 'a pagar'], ['receber', 'a receber']
@@ -847,6 +910,9 @@
       <div class="gt-info">
         <div><small>Dono</small><b>${esc(c.dono || '—')}</b></div>
         <div><small>Cliente desde</small><b>${c.autorizado_em ? dataBR(String(c.autorizado_em).slice(0, 10)) : '—'}</b></div>
+        <div style="grid-column:span 2"><small>Plano</small><b>${esc(PLANOS[c.plano] || c.plano)}${c.valor_mensal != null ? ' · ' + brl(c.valor_mensal) + '/mês' : ''}</b>
+          ${Number(c.limite_lancamentos) ? `<span class="gt-info-sub ${Number(c.lancamentos_mes) > Number(c.limite_lancamentos) ? 'alerta' : ''}">${Number(c.lancamentos_mes) || 0} de ${Number(c.limite_lancamentos)} lançamentos neste mês</span>` : ''}
+          ${d.admin ? '<button class="gt-link" data-acao="alterar-plano">Alterar plano ou valor</button>' : ''}</div>
         <div><small>Entradas do mês</small><b style="color:#15803d">${brl(c.entradas_mes)}</b></div>
         <div><small>Saídas do mês</small><b style="color:#c62828">${brl(c.saidas_mes)}</b></div>
         <div style="grid-column:span 2"><small>Saldo do mês</small><b style="font-size:20px;color:${saldo >= 0 ? '#15803d' : '#c62828'}">${brl(saldo)}</b></div>
@@ -1013,6 +1079,34 @@
     };
   }
 
+  // Campos de plano, valor e limite (usados no convite e na alteração)
+  function camposPlano(prefixo, plano, valor, limite, editavel) {
+    return `<div class="gt-campo"><label>Plano</label><select id="${prefixo}Plano">
+        <option value="gestao" ${plano === 'gestao' ? 'selected' : ''}>Gestão (R$ 790/mês, até 50 lançamentos)</option>
+        <option value="gestao_consultoria" ${plano === 'gestao_consultoria' ? 'selected' : ''}>Gestão + Consultoria (R$ 1.490/mês, até 150 lançamentos)</option>
+      </select></div>
+      <div class="gt-dois">
+        <div class="gt-campo"><label>Valor (R$/mês)</label><input id="${prefixo}Valor" inputmode="decimal" value="${valorParaCampo(valor)}" ${editavel ? '' : 'readonly'}></div>
+        <div class="gt-campo"><label>Lançamentos por mês</label><input id="${prefixo}Limite" inputmode="numeric" value="${Number(limite) || ''}" ${editavel ? '' : 'readonly'}></div>
+      </div>`;
+  }
+  function ligarCamposPlano(ov, prefixo) {
+    const sel = ov.querySelector('#' + prefixo + 'Plano');
+    sel.onchange = () => {
+      const p = PADRAO_PLANO[sel.value] || PADRAO_PLANO.gestao;
+      ov.querySelector('#' + prefixo + 'Valor').value = valorParaCampo(p.valor);
+      ov.querySelector('#' + prefixo + 'Limite').value = p.limite;
+    };
+  }
+  function lerCamposPlano(ov, prefixo) {
+    const valorTxt = ov.querySelector('#' + prefixo + 'Valor').value.trim();
+    const limite = parseInt(ov.querySelector('#' + prefixo + 'Limite').value, 10);
+    const valor = Math.round(num(valorTxt) * 100) / 100;
+    if (!valorTxt || valor < 0) throw new Error('Informe o valor mensal.');
+    if (!(limite >= 1)) throw new Error('Informe o limite de lançamentos por mês.');
+    return { plano: ov.querySelector('#' + prefixo + 'Plano').value, valor, limite };
+  }
+
   function formularioConvite() {
     const d = P.dados || {};
     const opcoesResp = (d.equipe || []).map((m) => `<option value="${m.user_id}" ${m.user_id === d.eu ? 'selected' : ''}>${esc(m.nome || m.email)}</option>`).join('');
@@ -1020,22 +1114,28 @@
       <h3>Adicionar empresa</h3>
       <div class="sub">O dono recebe o convite dentro do app e precisa autorizar antes de o time ver qualquer dado.</div>
       <div class="gt-campo"><label>E-mail do dono da empresa *</label><input id="gcEmail" type="email" placeholder="dono@empresa.com" autocomplete="off"></div>
-      <div class="gt-campo"><label>Plano</label><select id="gcPlano"><option value="gestao">Gestão (R$ 790/mês)</option><option value="gestao_consultoria">Gestão + Consultoria (R$ 1.490/mês)</option></select></div>
+      ${camposPlano('gc', 'gestao', PADRAO_PLANO.gestao.valor, PADRAO_PLANO.gestao.limite, d.admin)}
+      ${d.admin ? '<div class="gt-dica">Para um cliente piloto, por exemplo, troque o valor para R$ 490. O cliente vê o valor no convite.</div>' : ''}
       ${d.admin && (d.equipe || []).length > 1 ? `<div class="gt-campo"><label>Responsável</label><select id="gcResp">${opcoesResp}</select></div>` : ''}
       <button class="gt-b prim full" id="gcEnviar">Criar convite</button>
       <button class="gt-b sec full" id="gcVoltar">Voltar</button>
     `);
+    ligarCamposPlano(ov, 'gc');
     ov.querySelector('#gcVoltar').onclick = () => ov.remove();
     ov.querySelector('#gcEnviar').onclick = async () => {
       const email = ov.querySelector('#gcEmail').value.trim();
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { toast('Informe um e-mail válido.', true); return; }
+      let plano;
+      try { plano = lerCamposPlano(ov, 'gc'); } catch (e) { toast(e.message, true); return; }
       const resp = ov.querySelector('#gcResp');
       carregando(true);
       try {
         const { data, error } = await supa.rpc('convidar_cliente', {
           p_email: email,
-          p_plano: ov.querySelector('#gcPlano').value,
-          p_responsavel: resp ? resp.value : null
+          p_plano: plano.plano,
+          p_responsavel: resp ? resp.value : null,
+          p_valor: d.admin ? plano.valor : null,
+          p_limite: d.admin ? plano.limite : null
         });
         if (error) throw error;
         ov.remove();
@@ -1046,6 +1146,31 @@
       } catch (e) { toast('Erro: ' + msgErro(e), true); } finally { carregando(false); }
     };
     setTimeout(() => ov.querySelector('#gcEmail').focus(), 250);
+  }
+
+  function formularioPlano(c) {
+    const ov = abrirModal(`
+      <h3>Plano de ${esc(c.empresa)}</h3>
+      <div class="sub">O cliente vê o plano e o valor na aba Empresa.</div>
+      ${camposPlano('gp', c.plano, c.valor_mensal, c.limite_lancamentos, true)}
+      <button class="gt-b prim full" id="gpSalvar">Salvar</button>
+      <button class="gt-b sec full" id="gpVoltar">Voltar</button>
+    `);
+    ligarCamposPlano(ov, 'gp');
+    ov.querySelector('#gpVoltar').onclick = () => ov.remove();
+    ov.querySelector('#gpSalvar').onclick = async () => {
+      let plano;
+      try { plano = lerCamposPlano(ov, 'gp'); } catch (e) { toast(e.message, true); return; }
+      carregando(true);
+      try {
+        const { error } = await supa.rpc('atualizar_plano_cliente', { p_id: c.id, p_plano: plano.plano, p_valor: plano.valor, p_limite: plano.limite });
+        if (error) throw error;
+        ov.remove();
+        toast('Plano atualizado.');
+        await carregarPainel();
+        if (P.clienteSel) renderCliente(P.clienteSel);
+      } catch (e) { toast('Erro: ' + msgErro(e), true); } finally { carregando(false); }
+    };
   }
 
   function formularioMembro() {
@@ -1097,6 +1222,7 @@
       }
     }
     else if (acao === 'ver-pdf') verPdfCliente();
+    else if (acao === 'alterar-plano') { if (P.clienteSel) formularioPlano(P.clienteSel); }
     else if (acao === 'salvar-relatorio') salvarRelatorio(false);
     else if (acao === 'publicar-relatorio') salvarRelatorio(true);
     else if (acao === 'baixar-agenda') {
@@ -1158,8 +1284,9 @@
 
     const appVisivel = $('app') && $('app').classList.contains('show');
     if (!appVisivel) {
-      // Tela de assinatura aberta: mostra o convite ali, se houver
-      mostrarConviteNoBloqueio();
+      // Tela de assinatura aberta: mostra o convite ali ou a opção do plano Gestão
+      if (vinculo && vinculo.status === 'convidado') mostrarConviteNoBloqueio();
+      else ofertaNoBloqueio();
       return;
     }
     if (iniciado) return;
@@ -1169,10 +1296,13 @@
     mostrarConviteNoInicio();
     secaoGestaoNaEmpresa();
 
+    let doTime = false;
     try {
       const { data, error } = await supa.rpc('sou_do_time');
-      if (!error && data === true) botaoTime();
+      doTime = !error && data === true;
     } catch (e) { /* sem painel */ }
+    if (doTime) botaoTime();
+    else ofertaGestao();
   }
 
   if (typeof window.startApp === 'function') {

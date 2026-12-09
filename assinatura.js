@@ -338,6 +338,7 @@
     if (st.gestao) {
       html = `<h3>💳 Assinatura e pagamentos <span class="as-sel ok">Ativa</span></h3>`;
       html += `<div class="as-linha"><span class="l">Plano</span><span class="v">${esc(PLANO_GESTAO[st.gestao.plano] || 'Elevare Gestão')}</span></div>`;
+      if (st.gestao.valor != null) html += `<div class="as-linha"><span class="l">Valor</span><span class="v">${brl(Math.round(Number(st.gestao.valor) * 100))}/mês</span></div>`;
       html += `<div class="as-linha"><span class="l">Cobrança</span><span class="v">Combinada com a equipe Elevare</span></div>`;
       if (!pagaApp) { el.innerHTML = html; return; }
       html += `<div class="as-nota" style="margin:10px 0 4px">Você também tem a assinatura do app (${brl(preco)}/mês) no cartão. Se ela já está incluída na gestão, cancele em "Trocar cartão, ver recibos ou cancelar".</div>`;
