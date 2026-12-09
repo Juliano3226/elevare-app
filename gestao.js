@@ -68,6 +68,23 @@
   function meioDiaBR(iso) {
     return new Date(iso + 'T12:00:00-03:00').toISOString();
   }
+  function mesesRecentes(n) {
+    const d = new Date();
+    const out = [];
+    for (let i = 0; i < n; i++) {
+      const a = new Date(d.getFullYear(), d.getMonth() - i, 1);
+      out.push(`${a.getFullYear()}-${pad(a.getMonth() + 1)}-01`);
+    }
+    return out;
+  }
+  function mesAnteriorISO() { return mesesRecentes(2)[1]; }
+  function nomeMesISO(iso) {
+    const [y, m] = iso.split('-').map(Number);
+    return `${new Date(y, m - 1, 1).toLocaleDateString('pt-BR', { month: 'long' })} de ${y}`;
+  }
+  function diaMes(ts) {
+    return ts ? new Date(ts).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) : '';
+  }
   function userId() {
     return (typeof currentUser !== 'undefined' && currentUser) ? currentUser.id : null;
   }
@@ -218,6 +235,16 @@
   .gt-membro{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid #eef1f5;font-size:14px;}
   .gt-membro:last-child{border-bottom:none;}
   .gt-membro small{display:block;font-size:12px;color:#5a6476;}
+  .gt-prog-txt{font-size:13px;font-weight:700;color:#5a6476;white-space:nowrap;}
+  .gt-barra{height:6px;background:#eef1f5;border-radius:6px;overflow:hidden;margin:10px 0 4px;}
+  .gt-barra div{height:100%;background:linear-gradient(90deg,#15803d,#4ade80);border-radius:6px;}
+  .gt-fech{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 0;border-bottom:1px solid #eef1f5;cursor:pointer;}
+  .gt-fech:last-child{border-bottom:none;}
+  .gt-fech b{display:block;font-size:14px;color:#0f2747;}
+  .gt-fech small{display:block;font-size:12px;color:#5a6476;margin-top:2px;}
+  .gt-sit{font-size:13px;font-weight:700;color:#5a6476;padding:12px 0;line-height:1.4;}
+  .gt-sit.ok{color:#15803d;} .gt-sit.rasc{color:#a5740f;} .gt-sit.erro{color:#c62828;}
+  .gt-card .gt-nota{font-size:12px;color:#5a6476;margin:10px 0 0;line-height:1.5;}
   .gt-membro button{border:1px solid #f5c6c6;background:#fff;color:#c62828;border-radius:9px;padding:6px 9px;font-family:inherit;font-size:12px;font-weight:700;cursor:pointer;}
   `;
 
@@ -620,7 +647,7 @@
   // ===================================================================
   //  PAINEL DO TIME
   // ===================================================================
-  const P = { dados: null, agenda: [], abaAgenda: 'hoje', clienteSel: null, aberto: false };
+  const P = { dados: null, agenda: [], abaAgenda: 'hoje', clienteSel: null, aberto: false, fechamento: {} };
 
   function botaoTime() {
     const header = document.querySelector('#app .header');
@@ -682,6 +709,14 @@
         if (r.error) throw r.error;
         P.agenda = r.data || [];
       }
+      P.fechamento = {};
+      if (ativos.length) {
+        try {
+          const rr = await supa.from('relatorios').select('empresa_id,status,publicado_em,visto_em')
+            .eq('mes', mesAnteriorISO()).in('empresa_id', ativos);
+          if (!rr.error) (rr.data || []).forEach((x) => { P.fechamento[x.empresa_id] = x; });
+        } catch (e) { /* relatório ainda não configurado */ }
+      }
       if (P.clienteSel) {
         const atual = (data.clientes || []).find((c) => c.id === P.clienteSel.id);
         if (atual) { P.clienteSel = atual; return; }
@@ -711,6 +746,24 @@
       <div class="gt-conta-dir"><div class="v ${c.tipo}">${brl(c.valor)}</div>
         <div class="gt-acoes"><button class="ok" data-acao="baixar-agenda" data-id="${c.id}">✓ ${c.tipo === 'pagar' ? 'Paga' : 'Recebida'}</button></div></div>
     </div>`;
+  }
+
+  function blocoFechamento(ativos) {
+    if (!ativos.length) return '';
+    const lista = ativos.slice().sort((a, b) => String(a.empresa).localeCompare(String(b.empresa), 'pt-BR'));
+    const pub = lista.filter((c) => (P.fechamento[c.cliente_id] || {}).status === 'publicado').length;
+    const pct = Math.round((pub / lista.length) * 100);
+    return `<div class="gt-sec"><h4>Fechamento de ${esc(nomeMesISO(mesAnteriorISO()))}</h4><span class="gt-prog-txt">${pub} de ${lista.length} publicado${lista.length > 1 ? 's' : ''}</span></div>
+      <div class="gt-lista-box">
+        <div class="gt-barra"><div style="width:${pct}%"></div></div>
+        ${lista.map((c) => {
+          const r = P.fechamento[c.cliente_id];
+          let chip = '<span class="gt-chip">Pendente</span>';
+          if (r && r.status === 'publicado') chip = `<span class="gt-chip verde">✓ Publicado ${diaMes(r.publicado_em)}${r.visto_em ? ' · visto' : ''}</span>`;
+          else if (r) chip = '<span class="gt-chip ouro">Rascunho</span>';
+          return `<div class="gt-fech" data-acao="abrir-relatorio" data-id="${c.id}"><div><b>${esc(c.empresa)}</b><small>Resp.: ${esc(c.responsavel || '—')}</small></div>${chip}</div>`;
+        }).join('')}
+      </div>`;
   }
 
   function renderLista() {
@@ -768,10 +821,12 @@
         <div class="gt-kpi"><small>Sem lançamentos 7+ dias</small><b>${semMov.length}</b><span>${semMov.length === 1 ? 'empresa' : 'empresas'} para cobrar documentos</span></div>
       </div>
 
+      ${blocoFechamento(ativos)}
+
       <div class="gt-sec"><h4>Agenda de vencimentos</h4>
         <div class="gt-tabs-mini"><button data-acao="aba-agenda" data-v="hoje" class="${P.abaAgenda === 'hoje' ? 'sel' : ''}">Hoje e atrasadas</button><button data-acao="aba-agenda" data-v="prox" class="${P.abaAgenda === 'prox' ? 'sel' : ''}">Próximos 7 dias</button></div>
       </div>
-      <div class="gt-lista-box">${listaAgenda.length ? listaAgenda.slice(0, 60).map(itemAgenda).join('') : `<div class="gt-vazio">${P.abaAgenda === 'hoje' ? 'Nada vencendo hoje nem atrasado. 🎉' : 'Nenhuma conta nos próximos 7 dias.'}</div>`}</div>
+      <div class="gt-lista-box" id="gtAgenda">${listaAgenda.length ? listaAgenda.slice(0, 60).map(itemAgenda).join('') : `<div class="gt-vazio">${P.abaAgenda === 'hoje' ? 'Nada vencendo hoje nem atrasado. 🎉' : 'Nenhuma conta nos próximos 7 dias.'}</div>`}</div>
 
       <div class="gt-sec"><h4>Empresas (${clientes.length})</h4><button class="gt-btn-mini" data-acao="convidar">+ Adicionar empresa</button></div>
       ${cards || '<div class="gt-card"><p>Nenhuma empresa ainda. Toque em <b>+ Adicionar empresa</b> e informe o e-mail do dono. Ele recebe o convite no app e autoriza o acesso.</p></div>'}
@@ -798,6 +853,15 @@
       </div>
       ${d.admin && (d.equipe || []).length > 1 ? `<div class="gt-campo"><label>Responsável</label><select data-acao-change="responsavel">${opcoesResp}</select></div>` : ''}
       <div id="gtContasCliente"></div>
+      <div class="gt-sec" id="gtRelatorioTitulo"><h4>📊 Relatório mensal</h4></div>
+      <div class="gt-card" id="gtRelatorio">
+        <div class="gt-campo" style="margin-bottom:4px"><label>Mês do relatório</label><select id="grMes">${mesesRecentes(6).map((m, i) => { const n = nomeMesISO(m); return `<option value="${m}" ${m === mesAnteriorISO() ? 'selected' : ''}>${esc(n.charAt(0).toUpperCase() + n.slice(1))}${i === 0 ? ' (parcial)' : ''}</option>`; }).join('')}</select></div>
+        <div class="gt-sit" id="grSit">Carregando...</div>
+        <div class="gt-campo"><label>Análise da equipe (vai no PDF do cliente)</label><textarea id="grTexto" rows="5" maxlength="5000" placeholder="Ex.: O mês fechou com lucro e boa margem. As compras de mercadoria subiram: vale negociar prazo com o fornecedor. Atenção à conta de energia atrasada."></textarea></div>
+        <div class="gt-botoes"><button class="gt-b sec" data-acao="ver-pdf">Ver PDF</button>${podeEditar ? '<button class="gt-b sec" data-acao="salvar-relatorio">Salvar rascunho</button>' : ''}</div>
+        ${podeEditar ? '<button class="gt-b ouro full" data-acao="publicar-relatorio">Publicar para o cliente</button>' : ''}
+        <p class="gt-nota">Ao publicar, o cliente recebe um aviso no app e pode baixar o PDF. Depois você também pode enviar o arquivo pelo WhatsApp.</p>
+      </div>
       <div class="gt-sec"><h4>Últimos lançamentos</h4>
         <div class="gt-tabs-mini"><button data-acao="lancar" data-v="income">+ Entrada</button><button data-acao="lancar" data-v="expense">+ Saída</button></div></div>
       <div class="gt-lista-box" id="gtTxCliente"><div class="gt-vazio">Carregando...</div></div>
@@ -824,6 +888,70 @@
 
     ContasView($('gtContasCliente'), c.cliente_id, { titulo: 'Contas da empresa', aoBaixar: carregarTxCliente });
     carregarTxCliente();
+    const selMes = $('grMes');
+    if (selMes) selMes.onchange = carregarRelatorioMes;
+    carregarRelatorioMes();
+  }
+
+  async function carregarRelatorioMes() {
+    const c = P.clienteSel, sel = $('grMes'), sit = $('grSit'), txt = $('grTexto');
+    if (!c || !sel || !sit || !txt) return;
+    const mes = sel.value;
+    sit.textContent = 'Carregando...';
+    sit.className = 'gt-sit';
+    try {
+      const { data, error } = await supa.from('relatorios').select('*').eq('empresa_id', c.cliente_id).eq('mes', mes).limit(1);
+      if (error) throw error;
+      if (sel.value !== mes) return;
+      const r = (data || [])[0] || null;
+      txt.value = r && r.comentario ? r.comentario : '';
+      if (!r) {
+        sit.textContent = 'Pendente: ainda não publicado';
+      } else if (r.status === 'publicado') {
+        sit.textContent = `Publicado em ${diaMes(r.publicado_em)}${r.visto_em ? ' · o cliente já viu' : ' · o cliente ainda não abriu'}`;
+        sit.className = 'gt-sit ok';
+      } else {
+        sit.textContent = `Rascunho salvo em ${diaMes(r.atualizado_em)}`;
+        sit.className = 'gt-sit rasc';
+      }
+    } catch (e) {
+      sit.textContent = msgErro(e);
+      sit.className = 'gt-sit erro';
+    }
+  }
+
+  function verPdfCliente() {
+    const c = P.clienteSel;
+    if (!c || !$('grMes')) return;
+    if (!window.elevareRelatorio) { toast('O gerador de relatório não carregou. Atualize a página.', true); return; }
+    window.elevareRelatorio.abrir(c.cliente_id, $('grMes').value, { comentario: $('grTexto').value });
+  }
+
+  async function salvarRelatorio(publicar) {
+    const c = P.clienteSel;
+    if (!c || !$('grMes')) return;
+    const mes = $('grMes').value;
+    const texto = $('grTexto').value;
+    if (publicar) {
+      const pergunta = texto.trim()
+        ? `Publicar o relatório de ${nomeMesISO(mes)} para ${c.empresa}? O cliente recebe o aviso no app.`
+        : `Publicar sem análise escrita? O cliente vai receber só os números de ${nomeMesISO(mes)}.`;
+      if (!confirm(pergunta)) return;
+    }
+    carregando(true);
+    try {
+      const { data, error } = await supa.rpc('salvar_relatorio', { p_empresa: c.cliente_id, p_mes: mes, p_comentario: texto, p_publicar: !!publicar });
+      if (error) throw error;
+      if (mes === mesAnteriorISO() && data) P.fechamento[c.cliente_id] = data;
+      toast(publicar ? '✅ Relatório publicado. O cliente já vê o aviso no app.' : 'Rascunho salvo.');
+      await carregarRelatorioMes();
+    } catch (e) {
+      toast('Erro: ' + msgErro(e), true);
+      return;
+    } finally {
+      carregando(false);
+    }
+    if (publicar && window.elevareRelatorio) window.elevareRelatorio.abrir(c.cliente_id, mes);
   }
 
   async function carregarTxCliente() {
@@ -960,6 +1088,17 @@
       const c = (d.clientes || []).find((x) => x.id === b.dataset.id);
       if (c) { renderCliente(c); painelEl().scrollTop = 0; }
     }
+    else if (acao === 'abrir-relatorio') {
+      const c = (d.clientes || []).find((x) => x.id === b.dataset.id);
+      if (c) {
+        await renderCliente(c);
+        const alvo = $('gtRelatorioTitulo');
+        if (alvo && alvo.scrollIntoView) alvo.scrollIntoView({ block: 'start' });
+      }
+    }
+    else if (acao === 'ver-pdf') verPdfCliente();
+    else if (acao === 'salvar-relatorio') salvarRelatorio(false);
+    else if (acao === 'publicar-relatorio') salvarRelatorio(true);
     else if (acao === 'baixar-agenda') {
       const conta = P.agenda.find((x) => x.id === b.dataset.id);
       if (conta) confirmarBaixa(conta, carregarPainel);
