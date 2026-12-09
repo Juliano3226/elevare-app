@@ -279,7 +279,7 @@
   function mostrarBannerTeste(st) {
     const home = $('page-home');
     if (!home || $('asBanner')) return;
-    if (st.assinante) return;
+    if (st.assinante || st.gestao || st.time) return;
     if (st.status !== 'teste' && !(st.dias_teste > 0)) return;
     const dias = st.dias_teste;
     const txtDias = dias <= 1 ? 'Último dia do teste grátis' : `${dias} dias de teste grátis`;
@@ -298,6 +298,7 @@
     past_due: ['Pagamento pendente', 'ruim'], unpaid: ['Não paga', 'ruim'], canceled: ['Cancelada', 'neutro'],
     incomplete: ['Pagamento não concluído', 'ruim'], incomplete_expired: ['Expirada', 'neutro'], cortesia: ['Cortesia', 'ok'], paused: ['Pausada', 'neutro']
   };
+  const PLANO_GESTAO = { gestao: 'Elevare Gestão', gestao_consultoria: 'Elevare Gestão + Consultoria' };
   const FAT = { paid: ['Paga', 'ok'], open: ['Em aberto', 'aviso'], void: ['Cancelada', 'neutro'], uncollectible: ['Não paga', 'ruim'] };
   const BANDEIRA = { visa: 'Visa', mastercard: 'Master', amex: 'Amex', elo: 'Elo', hipercard: 'Hiper', diners: 'Diners', discover: 'Discover', jcb: 'JCB' };
 
@@ -320,7 +321,8 @@
     const st = ultimoStatus || {};
     if (!el.innerHTML) el.innerHTML = '<h3>💳 Assinatura e pagamentos</h3><div class="as-vazio">Carregando...</div>';
     let d = null, erro = null;
-    if (st.status !== 'cortesia') {
+    const semStripe = st.status === 'cortesia' || ((st.gestao || st.time) && !st.tem_cliente_stripe);
+    if (!semStripe) {
       try { d = await chamarApi('/api/faturas'); } catch (e) { erro = e.message; }
     }
     renderPagamentos(el, st, d, erro);
@@ -330,9 +332,24 @@
     const status = (d && d.status) || st.status || 'teste';
     const [rotulo, cor] = STATUS[status] || [status, 'neutro'];
     const preco = (d && d.preco) || 9900;
-    let html = `<h3>💳 Assinatura e pagamentos <span class="as-sel ${cor}">${esc(rotulo)}</span></h3>`;
+    const pagaApp = ['active', 'trialing', 'past_due', 'unpaid'].includes(status);
+    let html;
 
-    html += `<div class="as-linha"><span class="l">Plano</span><span class="v">Elevare Completo · ${brl(preco)}/mês</span></div>`;
+    if (st.gestao) {
+      html = `<h3>💳 Assinatura e pagamentos <span class="as-sel ok">Ativa</span></h3>`;
+      html += `<div class="as-linha"><span class="l">Plano</span><span class="v">${esc(PLANO_GESTAO[st.gestao.plano] || 'Elevare Gestão')}</span></div>`;
+      html += `<div class="as-linha"><span class="l">Cobrança</span><span class="v">Combinada com a equipe Elevare</span></div>`;
+      if (!pagaApp) { el.innerHTML = html; return; }
+      html += `<div class="as-nota" style="margin:10px 0 4px">Você também tem a assinatura do app (${brl(preco)}/mês) no cartão. Se ela já está incluída na gestão, cancele em "Trocar cartão, ver recibos ou cancelar".</div>`;
+    } else if (st.time && status !== 'cortesia' && !pagaApp) {
+      html = `<h3>💳 Assinatura e pagamentos <span class="as-sel ok">Equipe</span></h3>`;
+      html += `<div class="as-linha"><span class="l">Acesso</span><span class="v">Equipe Elevare · sem cobrança</span></div>`;
+      el.innerHTML = html;
+      return;
+    } else {
+      html = `<h3>💳 Assinatura e pagamentos <span class="as-sel ${cor}">${esc(rotulo)}</span></h3>`;
+      html += `<div class="as-linha"><span class="l">Plano</span><span class="v">Elevare Completo · ${brl(preco)}/mês</span></div>`;
+    }
 
     if (status === 'cortesia') {
       html += `<div class="as-linha"><span class="l">Cobrança</span><span class="v">Sem cobrança (conta cortesia)</span></div>`;
@@ -375,9 +392,8 @@
     }
 
     // Ações
-    const assinante = ['active', 'trialing', 'past_due', 'unpaid'].includes(status);
     html += `<div class="as-acoes">`;
-    if (!assinante) html += `<button class="prim" onclick="elevareAssinatura.assinar(this)">Assinar · ${brl(preco)}/mês</button>`;
+    if (!pagaApp && !st.gestao) html += `<button class="prim" onclick="elevareAssinatura.assinar(this)">Assinar · ${brl(preco)}/mês</button>`;
     if (d && (d.cartao || faturas.length)) html += `<button onclick="elevareAssinatura.gerenciar(this)">Trocar cartão, ver recibos ou cancelar</button>`;
     html += `</div>`;
     html += `<div class="as-nota">🔒 Pagamentos processados pela Stripe. Faturas em aberto podem ser pagas pelo botão "Pagar".</div>`;
@@ -388,7 +404,9 @@
     const plano = $('empPlanoDisplay');
     if (plano) {
       if (st.status === 'cortesia') plano.textContent = '⭐ Cortesia';
+      else if (st.gestao) plano.textContent = '🤝 ' + (PLANO_GESTAO[st.gestao.plano] || 'Elevare Gestão');
       else if (st.assinante) plano.textContent = `⭐ Mensal ${PRECO_TXT}`;
+      else if (st.time) plano.textContent = '👥 Equipe Elevare';
       else plano.textContent = `🎁 Teste grátis (${st.dias_teste} dia${st.dias_teste === 1 ? '' : 's'})`;
     }
     carregarPagamentos();
