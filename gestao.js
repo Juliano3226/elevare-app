@@ -96,6 +96,31 @@
   function valorParaCampo(v) {
     return String(Math.round(Number(v || 0) * 100) / 100).replace('.', ',');
   }
+  // Cobrança automática do plano (Stripe)
+  const COBRANCA_VIVA = ['ativa', 'pendente', 'atrasada'];
+  async function apiCobranca(corpo) {
+    const { data } = await supa.auth.getSession();
+    const t = data && data.session && data.session.access_token;
+    if (!t) throw new Error('Faça login novamente.');
+    const r = await fetch('/api/gestao-cobranca', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' },
+      body: JSON.stringify(corpo)
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || 'Não foi possível concluir.');
+    return j;
+  }
+  function cobrancaDe(c) { return (c && c.cobranca) || {}; }
+  function diaMesBR(iso) { return iso ? new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) : ''; }
+  // "Em dia · Visa final 4242 · próxima em 10/01"
+  function textoCobranca(cob) {
+    if (cob.cancela_em) return { txt: 'Cobrança termina em ' + diaMesBR(cob.cancela_em), alerta: false };
+    if (cob.status === 'ativa') return { txt: ['Pagamento em dia', cob.detalhe, cob.proxima ? 'próxima em ' + diaMesBR(cob.proxima) : ''].filter(Boolean).join(' · '), alerta: false };
+    if (cob.status === 'atrasada') return { txt: 'Pagamento atrasado' + (cob.detalhe ? ' · ' + cob.detalhe : ''), alerta: true };
+    if (cob.status === 'pendente') return { txt: 'Pagamento em confirmação', alerta: false };
+    return { txt: 'Pagamento do plano não ativado', alerta: true };
+  }
   function whatsappGestao() {
     const numero = (typeof WPP_NUMBER !== 'undefined' && WPP_NUMBER) ? WPP_NUMBER : '';
     if (!numero) return null;
@@ -602,8 +627,17 @@
       const { error } = await supa.rpc('responder_convite', { p_id: vinculo.id, p_aceitar: aceitar });
       if (error) throw error;
       if (aceitar) {
-        toast('✅ Pronto! A equipe Elevare já pode cuidar da sua gestão.');
-        setTimeout(() => location.replace('/'), 1200);
+        const valor = vinculo.valor != null ? `<b>${brl(vinculo.valor)}/mês</b>` : 'o valor combinado';
+        const ov = abrirModal(`
+          <h3>✅ Autorizado! Falta só ativar o pagamento</h3>
+          <div class="sub">O plano ${esc(PLANOS[vinculo.plano] || 'Gestão')} custa ${valor}. Pague no cartão de crédito ou no Pix Automático: a cobrança se repete todo mês e para quando você cancelar o acesso da equipe.</div>
+          <button class="gt-b ouro full" id="gpgPagar">Pagar no cartão ou Pix</button>
+          <button class="gt-b sec full" id="gpgDepois">Agora não</button>`);
+        ov.querySelector('#gpgDepois').onclick = () => location.replace('/');
+        ov.querySelector('#gpgPagar').onclick = (ev) => {
+          if (window.elevareAssinatura && window.elevareAssinatura.pagarGestao) window.elevareAssinatura.pagarGestao(ev.currentTarget);
+          else location.replace('/');
+        };
       } else {
         toast('Convite recusado.');
         const c = $('gtConvite'); if (c) c.remove();
@@ -662,13 +696,24 @@
       <p style="font-size:13px">A equipe pode ver e lançar suas contas, entradas e saídas.</p>
       <button class="gt-b perigo full" id="gtRevogar">Cancelar o acesso da equipe</button>`;
     card.querySelector('#gtRevogar').onclick = async () => {
-      if (!confirm('Cancelar o acesso da equipe Elevare? Eles deixam de ver e lançar os dados da sua empresa na hora.')) return;
+      const temCobranca = COBRANCA_VIVA.includes(cobrancaDe(vinculo).status);
+      if (!confirm('Cancelar o acesso da equipe Elevare? Eles deixam de ver e lançar os dados da sua empresa na hora.'
+        + (temCobranca ? ' A cobrança do plano para no fim do mês já pago.' : ''))) return;
       carregando(true);
       try {
         const { error } = await supa.rpc('revogar_gestao');
         if (error) throw error;
-        toast('Acesso da equipe cancelado.');
-        setTimeout(() => location.replace('/'), 1200);
+        let msg = 'Acesso da equipe cancelado.';
+        if (temCobranca) {
+          try {
+            const r = await apiCobranca({ acao: 'cancelar' });
+            const res = (r.resultado || [])[0];
+            if (res && res.cobranca === 'para_no_fim_do_periodo') msg += ' A cobrança para no fim do mês já pago.';
+            else if (res && res.cobranca === 'cancelada') msg += ' A cobrança foi cancelada.';
+          } catch (e2) { msg += ' Não consegui parar a cobrança agora: avise a equipe Elevare.'; }
+        }
+        toast(msg);
+        setTimeout(() => location.replace('/'), 2200);
       } catch (e) { toast('Erro: ' + msgErro(e), true); } finally { carregando(false); }
     };
   }
@@ -857,6 +902,11 @@
       const lim = Number(c.limite_lancamentos) || 0, lanc = Number(c.lancamentos_mes) || 0;
       if (lim && lanc > lim) chips.unshift(`<span class="gt-chip vermelho">⚠ ${lanc} de ${lim} lançamentos: acima do plano</span>`);
       else if (lim && lanc >= lim * 0.8) chips.push(`<span class="gt-chip ouro">${lanc} de ${lim} lançamentos no mês</span>`);
+      const cob = cobrancaDe(c);
+      if (cob.status === 'atrasada') chips.unshift('<span class="gt-chip vermelho">⚠ Pagamento do plano atrasado</span>');
+      else if (cob.cancela_em) chips.push(`<span class="gt-chip ouro">Cobrança do plano termina em ${diaMesBR(cob.cancela_em)}</span>`);
+      else if (cob.status === 'pendente') chips.push('<span class="gt-chip ouro">Pagamento do plano em confirmação</span>');
+      else if (!COBRANCA_VIVA.includes(cob.status)) chips.push('<span class="gt-chip ouro">Pagamento do plano não ativado</span>');
       if (!chips.length) chips.push('<span class="gt-chip verde">✓ Tudo em dia</span>');
       const saldo = Number(c.entradas_mes) - Number(c.saidas_mes);
       return `<div class="gt-emp" data-acao="abrir" data-id="${c.id}">
@@ -895,8 +945,27 @@
       ${cards || '<div class="gt-card"><p>Nenhuma empresa ainda. Toque em <b>+ Adicionar empresa</b> e informe o e-mail do dono. Ele recebe o convite no app e autoriza o acesso.</p></div>'}
 
       ${d.admin ? `<div class="gt-sec" style="margin-top:18px"><h4>Equipe</h4><button class="gt-btn-mini" data-acao="add-membro">+ Adicionar pessoa</button></div>
-      <div class="gt-lista-box">${equipe}</div>` : ''}
+      <div class="gt-lista-box">${equipe}</div>
+      <div class="gt-dica" id="gtStripeInfo" style="margin-top:10px">${textoStripe()}</div>` : ''}
     </div>`;
+    if (d.admin && !P.stripeInfo) carregarStripeInfo();
+  }
+
+  // Cartão e Pix ativos na conta Stripe? (só para o administrador)
+  function textoStripe() {
+    const i = P.stripeInfo;
+    if (!i || i.erro || i.carregando) return '';
+    const nome = (v) => (v === 'active' ? 'ativo' : v === 'pending' ? 'em análise' : 'desativado');
+    const pais = i.pais === 'US' ? ' (conta dos EUA)' : i.pais === 'BR' ? ' (conta do Brasil)' : (i.pais ? ` (conta ${i.pais})` : '');
+    let t = `Cobrança do plano pela Stripe${pais}: cartão ${nome(i.cartao)} · Pix ${nome(i.pix)}.`;
+    if (i.pix !== 'active') t += ' Para aceitar Pix, ative em Stripe → Configurações → Formas de pagamento.';
+    return t;
+  }
+  async function carregarStripeInfo() {
+    P.stripeInfo = { carregando: true };
+    try { P.stripeInfo = await apiCobranca({ acao: 'diagnostico' }); } catch (e) { P.stripeInfo = { erro: e.message }; }
+    const el = $('gtStripeInfo');
+    if (el) el.textContent = textoStripe();
   }
 
   async function renderCliente(c) {
@@ -912,6 +981,12 @@
         <div><small>Cliente desde</small><b>${c.autorizado_em ? dataBR(String(c.autorizado_em).slice(0, 10)) : '—'}</b></div>
         <div style="grid-column:span 2"><small>Plano</small><b>${esc(PLANOS[c.plano] || c.plano)}${c.valor_mensal != null ? ' · ' + brl(c.valor_mensal) + '/mês' : ''}</b>
           ${Number(c.limite_lancamentos) ? `<span class="gt-info-sub ${Number(c.lancamentos_mes) > Number(c.limite_lancamentos) ? 'alerta' : ''}">${Number(c.lancamentos_mes) || 0} de ${Number(c.limite_lancamentos)} lançamentos neste mês</span>` : ''}
+          ${(() => { const cob = cobrancaDe(c), t = textoCobranca(cob); return `<span class="gt-info-sub ${t.alerta ? 'alerta' : ''}" id="gtCobrancaInfo">${esc(t.txt)}</span>`; })()}
+          ${(() => {
+            const cob = cobrancaDe(c);
+            const difere = COBRANCA_VIVA.includes(cob.status) && cob.valor != null && c.valor_mensal != null && Number(cob.valor) !== Number(c.valor_mensal);
+            return difere ? `<span class="gt-info-sub alerta">Na Stripe a cobrança está em ${brl(cob.valor)}/mês</span>${d.admin ? '<button class="gt-link" data-acao="aplicar-preco">Aplicar o valor do plano na cobrança</button><br>' : ''}` : '';
+          })()}
           ${d.admin ? '<button class="gt-link" data-acao="alterar-plano">Alterar plano ou valor</button>' : ''}</div>
         <div><small>Entradas do mês</small><b style="color:#15803d">${brl(c.entradas_mes)}</b></div>
         <div><small>Saídas do mês</small><b style="color:#c62828">${brl(c.saidas_mes)}</b></div>
@@ -1166,11 +1241,30 @@
         const { error } = await supa.rpc('atualizar_plano_cliente', { p_id: c.id, p_plano: plano.plano, p_valor: plano.valor, p_limite: plano.limite });
         if (error) throw error;
         ov.remove();
-        toast('Plano atualizado.');
+        const cob = cobrancaDe(c);
+        if (COBRANCA_VIVA.includes(cob.status) && Number(plano.valor) !== Number(cob.valor)) {
+          toast(await aplicarPrecoNaCobranca(c.id, cob, plano.valor), false);
+        } else {
+          toast('Plano atualizado.');
+        }
         await carregarPainel();
         if (P.clienteSel) renderCliente(P.clienteSel);
       } catch (e) { toast('Erro: ' + msgErro(e), true); } finally { carregando(false); }
     };
+  }
+
+  async function aplicarPrecoNaCobranca(id, cob, valorNovo) {
+    try {
+      const r = await apiCobranca({ acao: 'preco', id });
+      if (r.cobranca === 'sem_cobranca') return 'Plano atualizado.';
+      let msg = 'Plano atualizado. A próxima cobrança já vem com o novo valor.';
+      if (r.metodo === 'pix' && cob.valor != null && Number(valorNovo) > Number(cob.valor) * 1.2) {
+        msg += ' No Pix, o cliente pode precisar autorizar o valor novo no app do banco.';
+      }
+      return msg;
+    } catch (e) {
+      return 'Plano salvo, mas a cobrança na Stripe não mudou: ' + e.message + ' Use "Aplicar o valor do plano na cobrança".';
+    }
   }
 
   function formularioMembro() {
@@ -1223,6 +1317,16 @@
     }
     else if (acao === 'ver-pdf') verPdfCliente();
     else if (acao === 'alterar-plano') { if (P.clienteSel) formularioPlano(P.clienteSel); }
+    else if (acao === 'aplicar-preco') {
+      const c = P.clienteSel;
+      if (!c) return;
+      carregando(true);
+      try {
+        toast(await aplicarPrecoNaCobranca(c.id, cobrancaDe(c), c.valor_mensal));
+        await carregarPainel();
+        if (P.clienteSel) renderCliente(P.clienteSel);
+      } finally { carregando(false); }
+    }
     else if (acao === 'salvar-relatorio') salvarRelatorio(false);
     else if (acao === 'publicar-relatorio') salvarRelatorio(true);
     else if (acao === 'baixar-agenda') {
@@ -1234,15 +1338,25 @@
     else if (acao === 'lancar') formularioLancamento(b.dataset.v);
     else if (acao === 'cancelar-convite' || acao === 'encerrar') {
       const id = acao === 'encerrar' ? (P.clienteSel && P.clienteSel.id) : b.dataset.id;
+      const temCobranca = acao === 'encerrar' && COBRANCA_VIVA.includes(cobrancaDe(P.clienteSel).status);
       const pergunta = acao === 'encerrar'
-        ? 'Encerrar o atendimento desta empresa? O time perde o acesso aos dados dela na hora.'
+        ? 'Encerrar o atendimento desta empresa? O time perde o acesso aos dados dela na hora.' + (temCobranca ? ' A cobrança do plano para no fim do mês já pago.' : '')
         : 'Cancelar este convite?';
       if (!id || !confirm(pergunta)) return;
       carregando(true);
       try {
         const { error } = await supa.rpc('encerrar_atendimento', { p_id: id });
         if (error) throw error;
-        toast(acao === 'encerrar' ? 'Atendimento encerrado.' : 'Convite cancelado.');
+        let msg = acao === 'encerrar' ? 'Atendimento encerrado.' : 'Convite cancelado.';
+        if (temCobranca) {
+          try {
+            const r = await apiCobranca({ acao: 'cancelar', id });
+            const res = (r.resultado || [])[0];
+            if (res && res.cobranca === 'para_no_fim_do_periodo') msg += ' A cobrança para no fim do mês já pago.';
+            else if (res && res.cobranca === 'cancelada') msg += ' A cobrança foi cancelada.';
+          } catch (e2) { msg += ' A cobrança na Stripe não foi cancelada: ' + e2.message; }
+        }
+        toast(msg);
         P.clienteSel = null;
         await carregarPainel();
       } catch (err) { toast('Erro: ' + msgErro(err), true); } finally { carregando(false); }

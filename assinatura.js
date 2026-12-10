@@ -13,6 +13,7 @@
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const params = new URLSearchParams(location.search);
   const voltouDoPagamento = params.get('assinatura');
+  const voltouDoGestao = params.get('gestao'); // volta do pagamento do plano Elevare Gestão
   let ultimoStatus = null;
 
   // ---------- CSS ----------
@@ -50,6 +51,9 @@
   .as-gerenciar{width:100%;margin-top:12px;background:#fff;border:1px solid #c8d6ea;border-radius:14px;padding:14px;color:#0f2747;font-family:inherit;font-size:14px;font-weight:700;cursor:pointer;}
   .as-pag{background:#fff;border:1px solid #e2e6ee;border-left:4px solid #c9a043;border-radius:18px;padding:18px 16px;margin:16px 0;box-shadow:0 1px 2px rgba(16,32,56,.06),0 4px 14px rgba(16,32,56,.06);font-family:'Inter','DM Sans',system-ui,sans-serif;color:#16202f;}
   .as-pag h3{font-size:17px;font-weight:800;color:#0f2747;margin:0 0 14px;display:flex;align-items:center;justify-content:space-between;gap:8px;}
+  .as-destaque.ruim{background:linear-gradient(135deg,#8f1d1d,#c62828) !important;}
+  .as-banner.ruim{background:linear-gradient(135deg,#8f1d1d,#c62828) !important;}
+  .as-banner.ok{background:linear-gradient(135deg,#14532d,#15803d) !important;}
   .as-sel{font-size:11px;font-weight:700;padding:4px 10px;border-radius:20px;white-space:nowrap;}
   .as-sel.ok{background:#e8f6ee;color:#15803d;} .as-sel.aviso{background:#fff4dc;color:#a5740f;} .as-sel.ruim{background:#fdecec;color:#c62828;} .as-sel.neutro{background:#eef1f5;color:#3d4757;}
   .as-linha{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #eef1f5;font-size:14px;}
@@ -142,10 +146,12 @@
     return data && data.session ? data.session.access_token : null;
   }
 
-  async function chamarApi(rota) {
+  async function chamarApi(rota, corpo) {
     const t = await token();
     if (!t) throw new Error('Faça login novamente.');
-    const r = await fetch(rota, { method: 'POST', headers: { Authorization: 'Bearer ' + t } });
+    const opcoes = { method: 'POST', headers: { Authorization: 'Bearer ' + t } };
+    if (corpo) { opcoes.headers['Content-Type'] = 'application/json'; opcoes.body = JSON.stringify(corpo); }
+    const r = await fetch(rota, opcoes);
     const data = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(data.error || 'Não foi possível continuar.');
     return data;
@@ -178,6 +184,21 @@
       alert(e.message);
       if (btn) { btn.disabled = false; btn.textContent = original; }
     }
+  }
+
+  // Plano Elevare Gestão: abre o pagamento (cartão ou Pix) ou, se já paga, o portal da Stripe
+  async function pagarGestao(btn) {
+    const original = btn ? btn.textContent : '';
+    if (btn) { btn.disabled = true; btn.textContent = 'Abrindo pagamento seguro...'; }
+    try {
+      const data = await chamarApi('/api/gestao-cobranca', { acao: 'pagar' });
+      if (data.url) { location.href = data.url; return; }
+      await statusAcesso();
+      carregarPagamentos();
+    } catch (e) {
+      alert(e.message);
+    }
+    if (btn) { btn.disabled = false; btn.textContent = original; }
   }
 
   async function sair() {
@@ -290,6 +311,51 @@
     home.insertBefore(banner, home.firstChild);
   }
 
+  function mostrarAvisoGestao(st) {
+    const home = $('page-home');
+    if (!home || !st.gestao || $('asGestaoAviso')) return;
+    const cob = st.gestao.cobranca || {};
+    const atrasada = cob.status === 'atrasada';
+    const falta = !cob.status || cob.status === 'cancelada';
+    if (!atrasada && !falta) return;
+    const banner = document.createElement('div');
+    banner.className = 'as-banner' + (atrasada ? ' ruim' : '');
+    banner.id = 'asGestaoAviso';
+    banner.innerHTML = atrasada
+      ? `<div class="i">⚠️</div><div class="tx"><b>Pagamento do Gestão atrasado</b>Regularize no cartão ou Pix para manter o atendimento em dia.</div><button onclick="elevareAssinatura.pagarGestao(this)">Pagar</button>`
+      : `<div class="i">💳</div><div class="tx"><b>Ative o pagamento do Gestão</b>${st.gestao.valor != null ? brl(Math.round(Number(st.gestao.valor) * 100)) + '/mês' : 'Valor combinado'} no cartão ou no Pix Automático.</div><button onclick="elevareAssinatura.pagarGestao(this)">Ativar</button>`;
+    home.insertBefore(banner, home.firstChild);
+  }
+
+  // Voltou da Stripe depois de pagar o Gestão: espera o webhook confirmar
+  async function aguardarCobrancaGestao() {
+    const home = $('page-home');
+    const falta = $('asGestaoAviso');
+    if (falta) falta.remove();
+    let aviso = null;
+    if (home) {
+      aviso = document.createElement('div');
+      aviso.className = 'as-banner ok';
+      aviso.id = 'asGestaoRetorno';
+      aviso.innerHTML = '<div class="i">⏳</div><div class="tx"><b>Recebemos seu pagamento</b>Estamos confirmando com a Stripe. Leva poucos segundos.</div>';
+      home.insertBefore(aviso, home.firstChild);
+    }
+    let cob = null;
+    for (let i = 0; i < 15; i++) {
+      await new Promise((r) => setTimeout(r, i ? 3000 : 1200));
+      const st = await statusAcesso();
+      cob = st && st.gestao && st.gestao.cobranca;
+      if (cob && ['ativa', 'atrasada', 'pendente'].includes(cob.status)) break;
+      cob = null;
+    }
+    carregarPagamentos();
+    if (!aviso) return;
+    aviso.innerHTML = cob && cob.status === 'ativa'
+      ? `<div class="i">✅</div><div class="tx"><b>Pagamento do Gestão ativado</b>${cob.proxima ? 'Próxima cobrança em ' + dataBR(cob.proxima) + ', ' : ''}${cob.metodo === 'pix' ? 'no Pix Automático' : 'no cartão'}.</div>`
+      : '<div class="i">⏳</div><div class="tx"><b>Ainda confirmando o pagamento</b>Confira em instantes na aba Empresa, em "Assinatura e pagamentos".</div>';
+    setTimeout(() => { if (aviso) aviso.remove(); }, 9000);
+  }
+
   // ---------- Seção "Assinatura e pagamentos" na aba Empresa ----------
   const brl = (centavos) => 'R$ ' + (Number(centavos || 0) / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const dataBR = (iso) => iso ? new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '—';
@@ -328,6 +394,70 @@
     renderPagamentos(el, st, d, erro);
   }
 
+  function htmlFaturas(faturas, erro) {
+    let html = `<div class="as-sub2">FATURAS</div>`;
+    if (!faturas.length) return html + `<div class="as-vazio">${erro ? esc(erro) : 'Nenhuma fatura ainda.'}</div>`;
+    return html + faturas.map((f) => {
+      const [r, c] = FAT[f.status] || [f.status, 'neutro'];
+      const botao = f.status === 'open' && f.link
+        ? `<a class="pagar" href="${esc(f.link)}" target="_blank" rel="noopener">Pagar</a>`
+        : (f.link ? `<a href="${esc(f.link)}" target="_blank" rel="noopener">Ver</a>` : '');
+      return `<div class="as-fat"><div class="d">${dataBR(f.data)}<small>${f.vencimento ? 'Vence ' + dataBR(f.vencimento) + ' · ' : ''}<span class="as-sel ${c}" style="padding:1px 7px">${esc(r)}</span></small></div><div class="val">${brl(f.valor)}</div>${botao}</div>`;
+    }).join('');
+  }
+
+  const SELO_GESTAO = { ativa: ['Em dia', 'ok'], pendente: ['Confirmando', 'aviso'], atrasada: ['Pagamento atrasado', 'ruim'], cancelada: ['Pagamento a ativar', 'aviso'] };
+
+  // Plano Elevare Gestão: cobrança automática no cartão ou no Pix
+  function htmlGestao(st, d, erro, pagaApp, preco) {
+    const g = st.gestao;
+    const cob = g.cobranca || {};
+    const [selo, cor] = cob.cancela_em ? ['Cobrança encerrando', 'neutro'] : (SELO_GESTAO[cob.status] || ['Pagamento a ativar', 'aviso']);
+    const valorPlano = Math.round(Number(g.valor || 0) * 100);
+    const valorCob = cob.valor != null ? Math.round(Number(cob.valor) * 100) : valorPlano;
+    let html = `<h3>💳 Assinatura e pagamentos <span class="as-sel ${cor}">${esc(selo)}</span></h3>`;
+    html += `<div class="as-linha"><span class="l">Plano</span><span class="v">${esc(PLANO_GESTAO[g.plano] || 'Elevare Gestão')}</span></div>`;
+    if (g.valor != null) html += `<div class="as-linha"><span class="l">Valor</span><span class="v">${brl(valorPlano)}/mês</span></div>`;
+
+    if (cob.cancela_em) {
+      html += `<div class="as-destaque"><div class="l">COBRANÇA ENCERRADA</div><div class="v">Vale até ${dataBR(cob.cancela_em)}</div><div class="s">Não haverá novas cobranças.</div></div>`;
+    } else if (cob.status === 'ativa') {
+      html += `<div class="as-destaque"><div class="l">PRÓXIMA COBRANÇA</div><div class="v">${brl(valorCob)}</div><div class="s">${cob.proxima ? 'Em ' + dataBR(cob.proxima) + ' · ' : ''}${cob.metodo === 'pix' ? 'Pix Automático' : 'débito automático no cartão'}</div></div>`;
+    } else if (cob.status === 'atrasada') {
+      html += `<div class="as-destaque ruim"><div class="l">PAGAMENTO ATRASADO</div><div class="v">${brl(valorCob)}</div><div class="s">Regularize para manter o atendimento em dia.</div></div>`;
+    } else if (cob.status === 'pendente') {
+      html += `<div class="as-destaque"><div class="l">CONFIRMANDO O PAGAMENTO</div><div class="v">${brl(valorCob)}</div><div class="s">Assim que a Stripe confirmar, aparece aqui.</div></div>`;
+    } else {
+      html += `<div class="as-destaque"><div class="l">ATIVE O PAGAMENTO</div><div class="v">${brl(valorPlano)}/mês</div><div class="s">No cartão de crédito ou no Pix Automático. A cobrança se repete todo mês.</div></div>`;
+    }
+
+    html += `<div class="as-sub2">FORMA DE PAGAMENTO</div>`;
+    if (cob.detalhe && cob.status !== 'cancelada') {
+      html += `<div class="as-cartao"><div class="ic">${cob.metodo === 'pix' ? 'Pix' : 'Cartão'}</div><div class="tx">${esc(cob.detalhe)}<small>${cob.metodo === 'pix' ? 'Débito mensal autorizado no app do banco' : 'Cartão de crédito'}</small></div></div>`;
+    } else {
+      html += `<div class="as-vazio">Nenhuma forma de pagamento cadastrada.</div>`;
+    }
+
+    html += htmlFaturas((d && d.faturas) || [], erro);
+
+    html += `<div class="as-acoes">`;
+    if (!cob.status || cob.status === 'cancelada') {
+      html += `<button class="prim" onclick="elevareAssinatura.pagarGestao(this)">Pagar no cartão ou Pix · ${brl(valorPlano)}/mês</button>`;
+    } else if (cob.status === 'atrasada') {
+      html += `<button class="prim" onclick="elevareAssinatura.pagarGestao(this)">Regularizar o pagamento</button>`;
+    } else {
+      html += `<button onclick="elevareAssinatura.pagarGestao(this)">Trocar forma de pagamento ou ver recibos</button>`;
+    }
+    html += `</div>`;
+    if (pagaApp) {
+      html += d && d.cancela_em
+        ? `<div class="as-nota">A assinatura do app termina em ${dataBR(d.cancela_em)}: o Gestão já inclui o app.</div>`
+        : `<div class="as-nota">Ao ativar o pagamento do Gestão, a assinatura do app (${brl(preco)}/mês) termina no fim do período já pago.</div>`;
+    }
+    html += `<div class="as-nota">🔒 Pagamentos processados pela Stripe.</div>`;
+    return html;
+  }
+
   function renderPagamentos(el, st, d, erro) {
     const status = (d && d.status) || st.status || 'teste';
     const [rotulo, cor] = STATUS[status] || [status, 'neutro'];
@@ -336,12 +466,8 @@
     let html;
 
     if (st.gestao) {
-      html = `<h3>💳 Assinatura e pagamentos <span class="as-sel ok">Ativa</span></h3>`;
-      html += `<div class="as-linha"><span class="l">Plano</span><span class="v">${esc(PLANO_GESTAO[st.gestao.plano] || 'Elevare Gestão')}</span></div>`;
-      if (st.gestao.valor != null) html += `<div class="as-linha"><span class="l">Valor</span><span class="v">${brl(Math.round(Number(st.gestao.valor) * 100))}/mês</span></div>`;
-      html += `<div class="as-linha"><span class="l">Cobrança</span><span class="v">Combinada com a equipe Elevare</span></div>`;
-      if (!pagaApp) { el.innerHTML = html; return; }
-      html += `<div class="as-nota" style="margin:10px 0 4px">Você também tem a assinatura do app (${brl(preco)}/mês) no cartão. Se ela já está incluída na gestão, cancele em "Trocar cartão, ver recibos ou cancelar".</div>`;
+      el.innerHTML = htmlGestao(st, d, erro, pagaApp, preco);
+      return;
     } else if (st.time && status !== 'cortesia' && !pagaApp) {
       html = `<h3>💳 Assinatura e pagamentos <span class="as-sel ok">Equipe</span></h3>`;
       html += `<div class="as-linha"><span class="l">Acesso</span><span class="v">Equipe Elevare · sem cobrança</span></div>`;
@@ -378,19 +504,8 @@
     }
 
     // Faturas
-    html += `<div class="as-sub2">FATURAS</div>`;
     const faturas = (d && d.faturas) || [];
-    if (!faturas.length) {
-      html += `<div class="as-vazio">${erro ? esc(erro) : 'Nenhuma fatura ainda.'}</div>`;
-    } else {
-      html += faturas.map((f) => {
-        const [r, c] = FAT[f.status] || [f.status, 'neutro'];
-        const botao = f.status === 'open' && f.link
-          ? `<a class="pagar" href="${esc(f.link)}" target="_blank" rel="noopener">Pagar</a>`
-          : (f.link ? `<a href="${esc(f.link)}" target="_blank" rel="noopener">Ver</a>` : '');
-        return `<div class="as-fat"><div class="d">${dataBR(f.data)}<small>${f.vencimento ? 'Vence ' + dataBR(f.vencimento) + ' · ' : ''}<span class="as-sel ${c}" style="padding:1px 7px">${esc(r)}</span></small></div><div class="val">${brl(f.valor)}</div>${botao}</div>`;
-      }).join('');
-    }
+    html += htmlFaturas(faturas, erro);
 
     // Ações
     html += `<div class="as-acoes">`;
@@ -451,12 +566,14 @@
       const r = startAnterior.apply(this, args);
       if (st) {
         mostrarBannerTeste(st);
+        if (voltouDoGestao !== 'ok') mostrarAvisoGestao(st);
         ajustarAbaEmpresa(st);
+        if (voltouDoGestao === 'ok' && st.gestao) aguardarCobrancaGestao();
       }
-      if (voltouDoPagamento) history.replaceState(null, '', '/');
+      if (voltouDoPagamento || voltouDoGestao) history.replaceState(null, '', '/');
       return r;
     };
   }
 
-  window.elevareAssinatura = { assinar, gerenciar, verificar, sair, status: () => ultimoStatus };
+  window.elevareAssinatura = { assinar, gerenciar, verificar, sair, pagarGestao, status: () => ultimoStatus };
 })();
